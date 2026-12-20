@@ -1,0 +1,27 @@
+name: Verify
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test trace transitions
+        run: python -m unittest -v trace_eval
+      - name: Check stdin and demo exit codes
+        run: |
+          python trace_eval.py - <<'EOF'
+          {"id":"A","event":"request","tool":"send"}
+          {"id":"A","event":"reject","tool":"send"}
+          EOF
+          status=0
+          python trace_eval.py > demo.json || status=$?
+          test "$status" = 1
+          grep 'duplicate_execution' demo.json
